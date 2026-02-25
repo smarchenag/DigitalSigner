@@ -1,0 +1,15 @@
+spring:
+  application:
+    name: digitalSigner
+  codec:
+    max-in-memory-size: 500KB
+  r2dbc:
+    url: r2dbc:postgresql://localhost:5438/signer_db
+    username: admin
+    password: admin123
+  sql:
+    init:
+      mode: always
+server:
+  port:
+    9191
