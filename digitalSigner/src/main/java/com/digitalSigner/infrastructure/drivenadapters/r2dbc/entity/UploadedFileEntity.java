@@ -18,7 +18,7 @@ public class UploadedFileEntity {
     private Long id;
 
     @Column("user_id")
-    private Long userId;
+    private String userId;
 
     @Column("original_name")
     private String originalName;

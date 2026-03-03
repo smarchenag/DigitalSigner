@@ -1,3 +1,15 @@
 spring:
   application:
     name: AuthService
+  r2dbc:
+    url: r2dbc:postgresql://localhost:5444/authdb
+    username: admin
+    password: admin123
+  sql:
+    init:
+      mode: always
+jwt:
+  private-key-path: classpath:certs/private-key.pem
+  public-key-path: classpath:certs/public-key.pem
+  access-token-expiration: 900
+  refresh-token-expiration: 604800

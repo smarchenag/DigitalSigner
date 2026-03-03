@@ -12,9 +12,13 @@ import reactor.core.publisher.Mono;
 
 import java.security.KeyFactory;
 import java.security.PrivateKey;
+import java.security.PublicKey;
 import java.security.spec.PKCS8EncodedKeySpec;
+import java.security.spec.X509EncodedKeySpec;
 import java.time.LocalDateTime;
 import java.util.Base64;
+import java.util.HashMap;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -56,5 +60,39 @@ public class SignatureService {
                             .build();
                 }))
                 .flatMap(signatureRecordRepository::save);
+    }
+
+    public Mono<Map<String,Object>> verifySignature (Long signatureId) {
+        return signatureRecordRepository.findById(signatureId)
+                .flatMap(signature -> uploadedFileRepository.findById(signature.getFileId())
+                            .flatMap(uploadedFile -> storageService.readFile(uploadedFile.getStoragePath()))
+                            .zipWith(keyPairRepository.findById(signature.getKeyPairId()))
+                            .flatMap(tuple -> Mono.fromCallable(() -> {
+                                byte[] fileContent = tuple.getT1();              // el byte[]
+                                KeyPairEntity kp   = tuple.getT2();              // el KeyPairEntity
+
+                                //Reconstruir clave publica
+                                byte[] publicKeyBytes = Base64.getDecoder().decode(kp.getPublicKey());
+                                X509EncodedKeySpec keySpec = new X509EncodedKeySpec(publicKeyBytes);
+                                String keyFactoryAlgorithm = kp.getAlgorithm().equals("ECDSA") ? "EC" : kp.getAlgorithm();
+                                PublicKey publicKey = KeyFactory.getInstance(keyFactoryAlgorithm).generatePublic(keySpec);
+
+                                // Decodificar firma
+                                byte[] signatureBytes = Base64.getDecoder().decode(signature.getSignature());
+
+                                //Valido la firma
+                                boolean isValid = digitalSignatureUtil.verifyRSASignature(fileContent,signatureBytes,publicKey);
+
+                                // Mapeo la respuesta
+                                Map<String, Object> response = new HashMap<>();
+                                response.put("valid", isValid);
+                                response.put("message", isValid ? "Firma válida ✓" : "Firma inválida ✗");
+                                response.put("algorithm", signature.getAlgorithm());
+                                response.put("fileHash", signature.getFileHash());
+                                response.put("signedAt", signature.getCreatedAt());
+
+                                return response;
+                            }))
+                );
     }
 }

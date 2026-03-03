@@ -13,3 +13,5 @@ spring:
 server:
   port:
     9191
+jwt:
+  public-key-path: auth-public-key.pem

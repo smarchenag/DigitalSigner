@@ -24,11 +24,7 @@ public class KeyController {
      */
     @PostMapping("/generate/rsa")
     public Mono<KeyPairEntity> generateRSAKeys(@RequestParam(defaultValue = "2048") int keySize, @RequestParam String keyPairName)  {
-        try {
             return keyPairService.generateKeyPair("RSA", keySize, keyPairName);
-        } catch (NoSuchAlgorithmException e) {
-            throw new RuntimeException(e);
-        }
     }
 
     /**
@@ -36,10 +32,6 @@ public class KeyController {
      */
     @PostMapping("/generate/ecdsa")
     public Mono<KeyPairEntity> generateECDSAKeys(@RequestParam(defaultValue = "secp256r1") String curve) {
-        try {
             return keyPairService.generateKeyPair("ECDSA", 256, "MyFirstECDAKeyPair");
-        } catch (NoSuchAlgorithmException e) {
-            throw new RuntimeException(e);
-        }
     }
 }

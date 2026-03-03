@@ -18,7 +18,7 @@ public class KeyPairEntity {
     private Long id;
 
     @Column("user_id")
-    private Long userId;
+    private String userId;
 
     @Column("key_pair_name")
     private String keyPairName;

@@ -7,11 +7,10 @@ import org.springframework.http.codec.multipart.FilePart;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.time.LocalDateTime;
+
+import static com.digitalSigner.util.SecurityUtils.getCurrentUserId;
+import static com.digitalSigner.util.SecurityUtils.getCurrentUsername;
 
 @Service
 @RequiredArgsConstructor
@@ -19,15 +18,19 @@ public class FileService {
 
     private final UploadedFileRepository uploadedFileRepository;
     private final StorageService storageService;
+    private final UserService userService;
 
     public Mono<UploadedFileEntity> saveFile(FilePart filePart) {
-        return storageService.saveFile(filePart)
-                .flatMap(storagePath -> uploadedFileRepository.save(UploadedFileEntity.builder()
-                                .originalName(filePart.filename())
-                                .storagePath(storagePath)
-                                .uploadedAt(LocalDateTime.now())
-                                .fileSize(filePart.headers().getContentLength())
-                        .build()));
+        return getCurrentUserId()
+                .flatMap(userId -> getCurrentUsername()
+                        .flatMap(username -> userService.findUserOrCreate(userId,username)
+                                .flatMap(user -> storageService.saveFile(filePart)
+                                        .flatMap(storagePath -> uploadedFileRepository.save(UploadedFileEntity.builder()
+                                                .userId(userId)
+                                                .originalName(filePart.filename())
+                                                .storagePath(storagePath)
+                                                .uploadedAt(LocalDateTime.now())
+                                                .build()))))
+                );
     }
-
 }
