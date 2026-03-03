@@ -1,186 +1,279 @@
-# 🔐 DigitalSigner
+# 🔐 SignerSystem
 
-   Sistema de **firma digital** basado en microservicios, construido con Java 17 y Spring Boot.
-   Permite gestionar claves criptográficas, subir archivos y firmar/verificar documentos digitalmente
-   usando algoritmos RSA y ECDSA.
+Sistema de **firma digital** basado en microservicios, construido con Java 17 y Spring Boot.
+Permite gestionar claves criptográficas, subir archivos y firmar/verificar documentos digitalmente
+usando algoritmos RSA y ECDSA.
 
-   ---
+---
 
-   ## 🏗️ Arquitectura
+## 🏗️ Arquitectura
 
+```
+SignerSystem/
+├── AuthService/      → Autenticación y autorización (JWT con claves RSA + Spring WebFlux)
+└── digitalSigner/    → Gestión de claves, archivos y firmas digitales
+```
 
-  SignerSystem/ ├── auth-service/ → Autenticación y autorización (Spring Security + WebFlux) └── digital-signer/ → Gestión de claves, archivos y firmas digitales
+Ambos servicios son **reactivos** (Spring WebFlux + R2DBC), **independientes** entre sí
+(cada uno con su propio Gradle build y Docker Compose), y se comunican mediante JWT:
+el `AuthService` emite tokens firmados con RSA y el `digitalSigner` los valida
+con la clave pública correspondiente.
 
+---
 
-   Ambos servicios son **reactivos** (Spring WebFlux + R2DBC) y se comunican
-   a través de HTTP, con bases de datos PostgreSQL independientes.
+## 🧰 Stack Tecnológico
 
-   ---
+| Componente        | Tecnología                        |
+|-------------------|-----------------------------------|
+| Lenguaje          | Java 17                           |
+| Framework         | Spring Boot 3.5.11                |
+| Programación      | Reactiva — Spring WebFlux + R2DBC |
+| Seguridad         | Spring Security + JWT (RSA)       |
+| JWT               | JJWT 0.12.6                       |
+| Criptografía      | BouncyCastle 1.83 (RSA / ECDSA)   |
+| Base de datos     | PostgreSQL 15                     |
+| Build             | Gradle (proyectos independientes) |
+| Infraestructura   | Docker + Docker Compose           |
 
-   ## 🧰 Stack Tecnológico
+---
 
-   | Componente        | Tecnología                          |
-   |-------------------|-------------------------------------|
-   | Lenguaje          | Java 17                             |
-   | Framework         | Spring Boot 3.5.11                  |
-   | Programación      | Reactiva — Spring WebFlux + R2DBC   |
-   | Seguridad         | Spring Security                     |
-   | Criptografía      | BouncyCastle (RSA / ECDSA)          |
-   | Base de datos     | PostgreSQL 15                       |
-   | Build             | Gradle (multi-project)              |
-   | Infraestructura   | Docker + Docker Compose             |
+## 🚀 Inicio Rápido
 
-   ---
+### Prerrequisitos
+- Java 17+
+- Docker & Docker Compose
 
-   ## 🚀 Inicio Rápido
+### Levantar infraestructura
 
-   ### Prerrequisitos
-   - Java 17+
-   - Docker & Docker Compose
+Cada servicio tiene su propio `docker-compose.yaml`. Levántalos de forma independiente:
 
-   ### Levantar infraestructura
+```bash
+# AuthService — base de datos + pgAdmin
+cd AuthService
+docker-compose up -d
 
-   ```bash
-   docker-compose up -d
+# digitalSigner — base de datos + pgAdmin
+cd digitalSigner
+docker-compose up -d
+```
 
-  Esto levanta:
+#### Contenedores de AuthService
 
-  ┌────────────────┬────────┬───────────────────────────────┐
-  │ Contenedor     │ Puerto │ Descripción                   │
-  ├────────────────┼────────┼───────────────────────────────┤
-  │ auth-db        │ 5439   │ PostgreSQL para AuthService   │
-  ├────────────────┼────────┼───────────────────────────────┤
-  │ signer-db      │ 5438   │ PostgreSQL para DigitalSigner │
-  ├────────────────┼────────┼───────────────────────────────┤
-  │ auth-service   │ 8081   │ Servicio de autenticación     │
-  ├────────────────┼────────┼───────────────────────────────┤
-  │ digital-signer │ 8080   │ Servicio de firma digital     │
-  ├────────────────┼────────┼───────────────────────────────┤
-  │ pgAdmin        │ 7766   │ Administración de BD          │
-  └────────────────┴────────┴───────────────────────────────┘
+| Contenedor               | Puerto host | Descripción                    |
+|--------------------------|-------------|--------------------------------|
+| `authentication_signer_db` | 5444      | PostgreSQL (`authdb`)          |
+| `auth_pg`                | 7711        | pgAdmin para AuthService       |
 
-  Compilar y ejecutar
+#### Contenedores de digitalSigner
 
-   # Compilar todos los servicios
-   ./gradlew build
+| Contenedor         | Puerto host | Descripción                    |
+|--------------------|-------------|--------------------------------|
+| `digital_signer_db` | 5438       | PostgreSQL (`signer_db`)       |
+| `signer_pg_admin`  | 7766        | pgAdmin para digitalSigner     |
 
-   # Ejecutar un servicio específico
-   ./gradlew :auth-service:bootRun
-   ./gradlew :digital-signer:bootRun
+### Compilar y ejecutar
 
-  ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+```bash
+# Dentro de cada directorio de servicio
+./gradlew build
+./gradlew bootRun
+```
 
-  📡 API Reference — Digital Signer (localhost:8080)
+| Servicio       | Puerto |
+|----------------|--------|
+| AuthService    | 8080   |
+| digitalSigner  | 9191   |
 
-  Archivos
+---
 
-  ┌────────┬───────────────────┬──────────────────┐
-  │ Método │ Endpoint          │ Descripción      │
-  ├────────┼───────────────────┼──────────────────┤
-  │ POST   │ /api/files/upload │ Subir un archivo │
-  └────────┴───────────────────┴──────────────────┘
+## 🔒 Auth Service (`localhost:8080`)
 
-   curl -X POST http://localhost:8080/api/files/upload \
-     -F "file=@documento.pdf"
+### Endpoints
 
-  ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| Método | Endpoint              | Acceso  | Descripción                          |
+|--------|-----------------------|---------|--------------------------------------|
+| POST   | `/api/auth/register`  | Público | Registrar nuevo usuario              |
+| POST   | `/api/auth/login`     | Público | Iniciar sesión, obtener tokens       |
+| POST   | `/api/auth/refresh`   | Público | Renovar access token con refresh token |
+| POST   | `/api/auth/logout`    | Público | Revocar refresh token                |
 
-  Claves Criptográficas
+### Ejemplos
 
-  ┌────────┬──────────────────────────┬─────────────────────────────┐
-  │ Método │ Endpoint                 │ Descripción                 │
-  ├────────┼──────────────────────────┼─────────────────────────────┤
-  │ POST   │ /api/keys/generate/rsa   │ Generar par de claves RSA   │
-  ├────────┼──────────────────────────┼─────────────────────────────┤
-  │ POST   │ /api/keys/generate/ecdsa │ Generar par de claves ECDSA │
-  └────────┴──────────────────────────┴─────────────────────────────┘
+```bash
+# Registrar usuario
+curl -X POST http://localhost:8080/api/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"email": "user@example.com", "password": "secret"}'
 
-   # Generar claves RSA (2048 bits por defecto)
-   curl -X POST "http://localhost:8080/api/keys/generate/rsa?keySize=2048&keyPairName=MiClave"
+# Login
+curl -X POST http://localhost:8080/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email": "user@example.com", "password": "secret"}'
 
-   # Generar claves ECDSA (curva secp256r1)
-   curl -X POST "http://localhost:8080/api/keys/generate/ecdsa?curve=secp256r1"
+# Renovar token
+curl -X POST http://localhost:8080/api/auth/refresh \
+  -H "Content-Type: application/json" \
+  -d '{"refreshToken": "<refresh_token>"}'
 
-  ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+# Logout
+curl -X POST http://localhost:8080/api/auth/logout \
+  -H "Content-Type: application/json" \
+  -d '{"refreshToken": "<refresh_token>"}'
+```
 
-  Firma Digital
+### Tokens JWT
 
-  ┌────────┬──────────────────────────────┬───────────────────────────────┐
-  │ Método │ Endpoint                     │ Descripción                   │
-  ├────────┼──────────────────────────────┼───────────────────────────────┤
-  │ POST   │ /api/signature/sign/rsa      │ Firmar un archivo con RSA     │
-  ├────────┼──────────────────────────────┼───────────────────────────────┤
-  │ POST   │ /api/signature/sign/text/rsa │ Firmar texto con RSA (prueba) │
-  ├────────┼──────────────────────────────┼───────────────────────────────┤
-  │ POST   │ /api/signature/verify/rsa    │ Verificar una firma RSA       │
-  └────────┴──────────────────────────────┴───────────────────────────────┘
+| Parámetro         | Valor                     |
+|-------------------|---------------------------|
+| Algoritmo         | RSA (claves PEM)          |
+| Access token      | 15 minutos (900 s)        |
+| Refresh token     | 7 días (604 800 s)        |
+| Claims incluidos  | `sub` (userId), `username`, `roles`, `type` |
 
-   # Firmar archivo
-   curl -X POST http://localhost:8080/api/signature/sign/rsa \
-     -H "Content-Type: application/json" \
-     -d '{"fileId": "1", "keyPairId": "1"}'
+Los refresh tokens se persisten en BD y se invalidan al hacer logout o al rotar.
 
-   # Firmar texto (útil para pruebas)
-   curl -X POST http://localhost:8080/api/signature/sign/text/rsa \
-     -H "Content-Type: application/json" \
-     -d '{"text": "Documento importante"}'
+---
 
-   # Verificar firma
-   curl -X POST http://localhost:8080/api/signature/verify/rsa \
-     -H "Content-Type: application/json" \
-     -d '{
-       "text": "Documento importante",
-       "signature": "<base64>",
-       "publicKey": "<base64>"
-     }'
+## 📡 Digital Signer (`localhost:9191`)
 
-  ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Todos los endpoints requieren autenticación mediante **Bearer Token** (JWT emitido por el AuthService).
 
-  🔒 Seguridad — Auth Service (localhost:8081)
+```
+Authorization: Bearer <access_token>
+```
 
-  El servicio de autenticación protege todos los endpoints mediante Spring Security WebFlux.
+### Archivos
 
-  ┌────────────────┬─────────────┐
-  │ Ruta           │ Acceso      │
-  ├────────────────┼─────────────┤
-  │ /api/auth/**   │ Público     │
-  ├────────────────┼─────────────┤
-  │ Cualquier otra │ Autenticado │
-  └────────────────┴─────────────┘
+| Método | Endpoint           | Descripción                              |
+|--------|--------------------|------------------------------------------|
+| POST   | `/api/files/upload` | Subir un archivo (multipart/form-data)  |
 
-  ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+```bash
+curl -X POST http://localhost:9191/api/files/upload \
+  -H "Authorization: Bearer <token>" \
+  -F "file=@documento.pdf"
+```
 
-  🗄️ Administración de Base de Datos
+> Tamaño máximo de archivo: **500 KB**
 
-  Accede a pgAdmin en http://localhost:7766
+### Claves Criptográficas
 
-   Email:    admin@admin.com
-   Password: admin123
+| Método | Endpoint                   | Descripción                  |
+|--------|----------------------------|------------------------------|
+| POST   | `/api/keys/generate/rsa`   | Generar par de claves RSA    |
+| POST   | `/api/keys/generate/ecdsa` | Generar par de claves ECDSA  |
 
-  ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+```bash
+# Generar claves RSA (parámetros: keySize, keyPairName)
+curl -X POST "http://localhost:9191/api/keys/generate/rsa?keySize=2048&keyPairName=MiClave" \
+  -H "Authorization: Bearer <token>"
 
-  📁 Estructura del Proyecto
+# Generar claves ECDSA (parámetro: curve)
+curl -X POST "http://localhost:9191/api/keys/generate/ecdsa?curve=secp256r1" \
+  -H "Authorization: Bearer <token>"
+```
 
-   SignerSystem/
-   ├── auth-service/
-   │   └── src/main/java/com/security/
-   │       ├── AuthServiceApplication.java
-   │       └── config/SecurityConfig.java
-   │
-   ├── digital-signer/
-   │   └── src/main/java/com/digitalSigner/
-   │       ├── domain/service/
-   │       │   ├── FileService.java
-   │       │   ├── KeyPairService.java
-   │       │   ├── SignatureService.java
-   │       │   └── StorageService.java
-   │       ├── infrastructure/
-   │       │   ├── entrypoints/          ← Controllers REST
-   │       │   └── drivenadapters/       ← R2DBC repositories
-   │       └── util/crypto/
-   │           ├── DigitalSignatureUtil.java
-   │           └── KeyGeneratorUtil.java
-   │
-   ├── docker-compose.yaml
-   ├── build.gradle
-   └── settings.gradle
+### Firma Digital
+
+| Método | Endpoint                    | Descripción                       |
+|--------|-----------------------------|-----------------------------------|
+| POST   | `/api/signature/sign/rsa`   | Firmar un archivo con RSA         |
+| POST   | `/api/signature/verify/rsa` | Verificar una firma existente     |
+
+```bash
+# Firmar archivo (body JSON: fileId y keyPairId)
+curl -X POST http://localhost:9191/api/signature/sign/rsa \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{"fileId": 1, "keyPairId": 1}'
+
+# Verificar firma (query param: signatureId)
+curl -X POST "http://localhost:9191/api/signature/verify/rsa?signatureId=1" \
+  -H "Authorization: Bearer <token>"
+```
+
+La verificación devuelve:
+```json
+{
+  "valid": true,
+  "message": "...",
+  "algorithm": "SHA256withRSA",
+  "fileHash": "<sha256>",
+  "signedAt": "..."
+}
+```
+
+---
+
+## 🗄️ Base de Datos
+
+### AuthService (`localhost:5444` — `authdb`)
+
+| Tabla            | Columnas principales                                              |
+|------------------|-------------------------------------------------------------------|
+| `users`          | id (UUID), email, password (BCrypt), roles, enabled, created_at  |
+| `refresh_tokens` | id (UUID), user_id (FK), token, expires_at, revoked              |
+
+### digitalSigner (`localhost:5438` — `signer_db`)
+
+| Tabla              | Columnas principales                                                         |
+|--------------------|------------------------------------------------------------------------------|
+| `users`            | id (VARCHAR 36), username, created_at                                        |
+| `key_pairs`        | id, user_id (FK), key_pair_name, algorithm, key_size, public_key, private_key, created_at |
+| `uploaded_files`   | id, user_id (FK), original_name, storage_path, file_size, uploaded_at       |
+| `signature_records`| id, file_id (FK), key_pair_id (FK), algorithm, file_hash, signature (Base64), created_at |
+
+### pgAdmin
+
+| Servicio       | URL                        | Email           | Password  |
+|----------------|----------------------------|-----------------|-----------|
+| AuthService    | http://localhost:7711      | admin@admin.com | admin123  |
+| digitalSigner  | http://localhost:7766      | admin@admin.com | admin123  |
+
+---
+
+## 📁 Estructura del Proyecto
+
+```
+SignerSystem/
+├── AuthService/
+│   ├── docker-compose.yaml
+│   ├── build.gradle
+│   └── src/main/java/com/security/AuthService/
+│       ├── AuthServiceApplication.java
+│       ├── infrastructure/
+│       │   ├── entrypoints/reactiveweb/
+│       │   │   ├── controller/AuthController.java
+│       │   │   └── dto/  (AuthResponse, LoginRequest, RegisterRequest, RefreshRequest)
+│       │   ├── drivenadapters/r2dbc/
+│       │   │   ├── entity/   (User, RefreshToken)
+│       │   │   └── repository/ (UserRepository, RefreshTokenRepository)
+│       │   └── security/
+│       │       ├── AuthService.java
+│       │       ├── config/SecurityConfig.java
+│       │       ├── filter/JwtAuthenticationWebFilter.java
+│       │       └── jwt/ (JwtService, RefreshTokenService)
+│       └── resources/
+│           ├── application.yaml
+│           └── certs/ (private-key.pem, public-key.pem)
+│
+└── digitalSigner/
+    ├── docker-compose.yaml
+    ├── build.gradle
+    └── src/main/java/com/digitalSigner/
+        ├── DigitalSignerApplication.java
+        ├── domain/service/
+        │   ├── FileService.java
+        │   ├── KeyPairService.java
+        │   ├── SignatureService.java
+        │   └── StorageService.java (interfaz)
+        ├── infrastructure/
+        │   ├── config/ (SecurityConfig, JwtAuthenticationFilter)
+        │   ├── entrypoints/ (FileUploadController, KeyController, SignatureController)
+        │   └── drivenadapters/
+        │       ├── r2dbc/ (entidades y repositorios R2DBC)
+        │       └── storage/LocalStorageService.java
+        └── util/crypto/
+            ├── DigitalSignatureUtil.java
+            └── KeyGeneratorUtil.java
+```
